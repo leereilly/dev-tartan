@@ -352,6 +352,12 @@
       display: none;
     }
 
+    #tartan-display.sweater, body.dark-mode #tartan-display.sweater {
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+
     .sett-display {
       display: none;
       margin-top: 1rem;
@@ -1250,11 +1256,14 @@
     }
 
     // Render the tartan SVG with weaving animation
-    function renderTartan(svg, sett, size = 500, animate = true) {
+    function renderTartan(svg, sett, displaySize = 500, animate = true) {
       svg.innerHTML = '';
-      svg.setAttribute('width', size);
-      svg.setAttribute('height', size);
+      const sweater = new Date().getMonth() === 11;
+      const size = sweater ? 500 : displaySize;
+      svg.setAttribute('width', displaySize);
+      svg.setAttribute('height', displaySize);
       svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+      svg.classList.toggle('sweater', sweater);
 
       const symmetricSett = expandSett(sett);
 
@@ -1266,17 +1275,19 @@
       const targetRepeats = 3;
       const scale = size / (repeatWidth * targetRepeats);
 
-      // Create defs for the pattern and clip path
-      const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      const ns = 'http://www.w3.org/2000/svg';
+      const defs = document.createElementNS(ns, 'defs');
+      const fabric = sweater ? document.createElementNS(ns, 'g') : svg;
 
-      // Clip path to keep everything inside the canvas
-      const clipPath = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
-      clipPath.setAttribute('id', 'tartan-clip');
-      const clipRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      clipRect.setAttribute('width', size);
-      clipRect.setAttribute('height', size);
-      clipPath.appendChild(clipRect);
-      defs.appendChild(clipPath);
+      if (!sweater) {
+        const clipPath = document.createElementNS(ns, 'clipPath');
+        clipPath.setAttribute('id', 'tartan-clip');
+        const clipRect = document.createElementNS(ns, 'rect');
+        clipRect.setAttribute('width', size);
+        clipRect.setAttribute('height', size);
+        clipPath.appendChild(clipRect);
+        defs.appendChild(clipPath);
+      }
 
       // Background
       const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -1284,12 +1295,12 @@
       bg.setAttribute('height', size);
       bg.setAttribute('fill', sett[0].color.hex);
       if (animate) bg.setAttribute('opacity', '0');
-      svg.appendChild(bg);
+      fabric.appendChild(bg);
 
       // Draw warp (vertical stripes) with reduced opacity
       const warpGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       warpGroup.setAttribute('opacity', '0.9');
-      warpGroup.setAttribute('clip-path', 'url(#tartan-clip)');
+      if (!sweater) warpGroup.setAttribute('clip-path', 'url(#tartan-clip)');
       const warpRects = [];
       let x = 0;
       while (x < size) {
@@ -1311,13 +1322,13 @@
           x += w;
         }
       }
-      svg.appendChild(warpGroup);
+      fabric.appendChild(warpGroup);
 
       // Draw weft (horizontal stripes) with transparency for woven effect
       const weftGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       weftGroup.setAttribute('opacity', '0.55');
       weftGroup.setAttribute('style', 'mix-blend-mode: multiply;');
-      weftGroup.setAttribute('clip-path', 'url(#tartan-clip)');
+      if (!sweater) weftGroup.setAttribute('clip-path', 'url(#tartan-clip)');
       const weftRects = [];
       let y = 0;
       while (y < size) {
@@ -1339,7 +1350,7 @@
           y += h;
         }
       }
-      svg.appendChild(weftGroup);
+      fabric.appendChild(weftGroup);
 
       // Add subtle twill texture overlay for authenticity
       const twillPattern = document.createElementNS('http://www.w3.org/2000/svg', 'pattern');
@@ -1368,12 +1379,73 @@
       twillOverlay.setAttribute('height', size);
       twillOverlay.setAttribute('fill', 'url(#twill)');
       if (animate) twillOverlay.setAttribute('opacity', '0');
-      svg.appendChild(twillOverlay);
+      fabric.appendChild(twillOverlay);
+
+      if (sweater) drawSweater(svg, defs, fabric, sett[0].color.hex);
 
       // Animate the weaving
       if (animate) {
         animateWeaving(bg, warpRects, weftRects, twillOverlay, size);
       }
+    }
+
+    function drawSweater(svg, defs, fabric, trimColor) {
+      function add(parent, name, attrs) {
+        const node = document.createElementNS(svg.namespaceURI, name);
+        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+        parent.appendChild(node);
+        return node;
+      }
+
+      const hemEdge = 'L 152 396 Q 154 409 171 414 Q 250 437 329 414 Q 346 409 348 396 L 349 365';
+      const outline = `M 180 126 C 148 131 130 148 113 170 L 29 278
+        Q 20 290 27 302 L 51 323 Q 59 330 69 322 L 148 232
+        C 145 273 142 330 151 365 ${hemEdge}
+        C 358 330 355 273 352 232 L 431 322 Q 441 330 449 323
+        L 473 302 Q 480 290 471 278 L 387 170 C 370 148 352 131 320 126 Z`;
+      const armhole = 'M 148 232 Q 150 197 153 181 Q 160 148 180 126';
+      const mirror = 'translate(500 0) scale(-1 1)';
+      add(add(defs, 'clipPath', { id: 'sweater-outline' }), 'path', { d: outline });
+      const cloth = add(svg, 'g', { 'clip-path': 'url(#sweater-outline)' });
+      fabric.setAttribute('id', 'sweater-fabric');
+      cloth.appendChild(fabric);
+
+      // Rotate the same animated weave in opposite directions along the two arms.
+      for (const [side, offset, reflection] of [['left', -1, ''], ['right', 1, mirror]]) {
+        const id = `sweater-${side}-sleeve`;
+        const clip = add(defs, 'clipPath', { id });
+        const path = add(clip, 'path', { d: `${armhole} H 0 V 345 H 95 Z` });
+        if (reflection) path.setAttribute('transform', reflection);
+        const sleeve = add(cloth, 'g', { 'clip-path': `url(#${id})` });
+        add(sleeve, 'use', {
+          href: '#sweater-fabric',
+          transform: `translate(${offset * 147} -32) rotate(${-offset * 39} 250 250)`
+        });
+      }
+
+      const stitching = add(svg, 'g', {
+        fill: 'none', stroke: '#171212', 'stroke-width': 3,
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+      });
+      add(stitching, 'path', { d: outline, 'stroke-width': 3.5 });
+
+      function trim(parent, d, ribs) {
+        add(parent, 'path', { d, fill: trimColor, style: `fill: color-mix(in srgb, ${trimColor}, white 18%)` });
+        add(parent, 'path', { d: ribs, 'stroke-width': 2 });
+      }
+
+      for (const transform of ['translate(0)', mirror]) {
+        const arm = add(stitching, 'g', { transform });
+        add(arm, 'path', { d: armhole, 'stroke-width': 2.5 });
+        trim(arm, 'M 29 278 L 34 272 Q 55 294 82 307 L 69 322 Q 59 330 51 323 L 27 302 Q 20 290 29 278 Z',
+          'M 34 301 L 43 282 M 43 309 L 53 291 M 52 317 L 64 298 M 62 320 L 74 304');
+      }
+
+      trim(stitching, `M 151 365 ${hemEdge} Q 250 397 151 365 Z`,
+        'M 166 372 L 167 409 M 184 377 L 185 415 M 205 381 L 206 419 M 227 383 L 228 422 M 250 383 L 250 424 M 273 383 L 272 422 M 295 381 L 294 419 M 316 377 L 315 415 M 334 372 L 333 409');
+
+      trim(stitching, 'M 184 94 C 190 73 310 73 316 94 L 325 119 C 336 157 164 157 175 119 Z',
+        'M 205 101 C 188 96 209 88 250 88 C 291 88 312 96 295 101 C 280 111 220 111 205 101 Z M 193 105 L 186 131 M 209 112 L 204 138 M 229 116 L 226 143 M 250 117 V 144 M 271 116 L 274 143 M 291 112 L 296 138 M 307 105 L 314 131');
     }
 
     // Animate warp threads dropping in, then weft threads sliding in
@@ -1896,11 +1968,11 @@
       const labelEl = document.getElementById('username-label');
       const displayNameEl = document.getElementById('display-name');
       if (clanMatch) {
-        svg.setAttribute('aria-label', `${clanMatch.displayName} clan tartan`);
+        svg.setAttribute('aria-label', `${clanMatch.displayName} clan tartan${svg.classList.contains('sweater') ? ' sweater' : ''}`);
         labelEl.childNodes[0].textContent = 'The ';
         displayNameEl.textContent = clanMatch.displayName + ' tartan';
       } else {
-        svg.setAttribute('aria-label', `Generated tartan pattern for ${username}`);
+        svg.setAttribute('aria-label', `Generated tartan${svg.classList.contains('sweater') ? ' sweater' : ' pattern'} for ${username}`);
         labelEl.childNodes[0].textContent = 'The tartan of ';
         displayNameEl.textContent = username;
       }
