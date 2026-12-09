@@ -352,6 +352,12 @@
       display: none;
     }
 
+    #tartan-display.sweater, body.dark-mode #tartan-display.sweater {
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+
     .sett-display {
       display: none;
       margin-top: 1rem;
@@ -1255,6 +1261,8 @@
       svg.setAttribute('width', size);
       svg.setAttribute('height', size);
       svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+      const sweater = new Date().getMonth() === 11;
+      svg.classList.toggle('sweater', sweater);
 
       const symmetricSett = expandSett(sett);
 
@@ -1272,10 +1280,17 @@
       // Clip path to keep everything inside the canvas
       const clipPath = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
       clipPath.setAttribute('id', 'tartan-clip');
-      const clipRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      clipRect.setAttribute('width', size);
-      clipRect.setAttribute('height', size);
-      clipPath.appendChild(clipRect);
+      if (sweater) {
+        const sweaterPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        sweaterPath.setAttribute('d', 'M 170 65 L 205 50 C 210 85 290 85 295 50 L 330 65 L 390 95 L 485 245 L 410 290 L 350 200 L 350 460 L 150 460 L 150 200 L 90 290 L 15 245 L 110 95 Z');
+        sweaterPath.setAttribute('transform', `scale(${size / 500})`);
+        clipPath.appendChild(sweaterPath);
+      } else {
+        const clipRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        clipRect.setAttribute('width', size);
+        clipRect.setAttribute('height', size);
+        clipPath.appendChild(clipRect);
+      }
       defs.appendChild(clipPath);
 
       // Background
@@ -1283,6 +1298,7 @@
       bg.setAttribute('width', size);
       bg.setAttribute('height', size);
       bg.setAttribute('fill', sett[0].color.hex);
+      if (sweater) bg.setAttribute('clip-path', 'url(#tartan-clip)');
       if (animate) bg.setAttribute('opacity', '0');
       svg.appendChild(bg);
 
@@ -1367,6 +1383,7 @@
       twillOverlay.setAttribute('width', size);
       twillOverlay.setAttribute('height', size);
       twillOverlay.setAttribute('fill', 'url(#twill)');
+      if (sweater) twillOverlay.setAttribute('clip-path', 'url(#tartan-clip)');
       if (animate) twillOverlay.setAttribute('opacity', '0');
       svg.appendChild(twillOverlay);
 
@@ -1896,11 +1913,11 @@
       const labelEl = document.getElementById('username-label');
       const displayNameEl = document.getElementById('display-name');
       if (clanMatch) {
-        svg.setAttribute('aria-label', `${clanMatch.displayName} clan tartan`);
+        svg.setAttribute('aria-label', `${clanMatch.displayName} clan tartan${svg.classList.contains('sweater') ? ' sweater' : ''}`);
         labelEl.childNodes[0].textContent = 'The ';
         displayNameEl.textContent = clanMatch.displayName + ' tartan';
       } else {
-        svg.setAttribute('aria-label', `Generated tartan pattern for ${username}`);
+        svg.setAttribute('aria-label', `Generated tartan${svg.classList.contains('sweater') ? ' sweater' : ' pattern'} for ${username}`);
         labelEl.childNodes[0].textContent = 'The tartan of ';
         displayNameEl.textContent = username;
       }

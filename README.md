@@ -55,6 +55,7 @@ Real tartan is a **2/2 twill weave**: warp threads (vertical) and weft threads (
 4. **Twill texture overlay** - a tiny 4×4px repeating pattern of alternating semi-transparent light/dark squares, mimicking the diagonal twill ridges visible in real tartan fabric
 
 The sett is scaled so roughly **3 full repeats** tile across the 500×500 SVG canvas.
+In December, the tartan is shown and downloaded as a sweater silhouette instead of a square.
 
 ### Step 5: Ambiance - Background Tartanification
 
@@ -146,4 +147,3 @@ That's it. It's a single HTML file. Your build pipeline is your browser.
 ## License
 
 [MIT](LICENSE). Do whatever you want with it. Put it on a kilt. Print it on a mug. Use it as your desktop wallpaper. Make it your GitHub avatar. Tattoo it on your forearm. We're not your parents.
-
